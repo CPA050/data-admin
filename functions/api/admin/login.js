@@ -3,6 +3,7 @@ import { route, json, readJson, HttpError } from '../../_lib/http.js';
 import { verifyPassword, isLegacyPlain } from '../../_lib/auth.js';
 import { usersPasswordColumn } from '../../_lib/schema.js';
 import { adminNames, isAdminName, signAdminToken } from '../../_lib/admin.js';
+import { clientIp, lockedFor, noteFail, noteSuccess } from '../../_lib/guard.js';
 
 function storedHash(row) {
   return row ? row.password_hash || row.password || '' : '';
@@ -16,12 +17,24 @@ export const onRequestPost = route(async ({ request, env }) => {
   if (!names.length) throw new HttpError(500, '还没配置管理员名单（ADMIN_USERNAMES）');
   if (!username || !password) throw new HttpError(400, '请输入用户名和密码');
 
+  // 同一 IP 连续失败 5 次锁 15 分钟，挡掉脚本暴力猜密码
+  const ip = clientIp(request);
+  const locked = await lockedFor(env.exam_db, ip);
+  if (locked > 0) throw new HttpError(429, `尝试次数过多，请 ${Math.ceil(locked / 60)} 分钟后再试`);
+
   const row = await env.exam_db.prepare('SELECT * FROM users WHERE username = ?').bind(username).first();
   const stored = storedHash(row);
   // 不在名单里的账号：校验照做（防止用响应时间试探），但一律按"没有管理权限"回绝
   const ok = !!row && (await verifyPassword(password, stored));
-  if (!ok) throw new HttpError(401, '用户名或密码错误');
-  if (!isAdminName(env, username)) throw new HttpError(403, '这个账号不是管理员');
+  if (!ok) {
+    await noteFail(env.exam_db, ip);
+    throw new HttpError(401, '用户名或密码错误');
+  }
+  if (!isAdminName(env, username)) {
+    await noteFail(env.exam_db, ip);
+    throw new HttpError(403, '这个账号不是管理员');
+  }
+  await noteSuccess(env.exam_db, ip);
 
   // 顺手把老库明文密码升级成哈希（和主站登录同一套逻辑）
   if (isLegacyPlain(stored)) {

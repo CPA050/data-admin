@@ -8,7 +8,7 @@ const ACCOUNT = '8eeb922d575face6a8b69ec8c84939f5';
 const DB = 'e4c77d09-fd67-4ac7-abe2-06825d26b8a8';
 
 const sqlFile = process.argv[2];
-const sql = sqlFile ? fs.readFileSync(sqlFile, 'utf8') : process.argv[3];
+const sql = sqlFile && /\.sql$/i.test(sqlFile) ? fs.readFileSync(sqlFile, 'utf8') : sqlFile;
 if (!sql) throw new Error('need sql');
 
 const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${ACCOUNT}/d1/database/${DB}/query`, {
