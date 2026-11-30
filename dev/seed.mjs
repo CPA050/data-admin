@@ -10,6 +10,7 @@ initSchema(db);
 const hash = await hashPassword('admin123456');
 const users = [
   ['admin', hash],
+  ['lqmsh', hash],
   ['shlqm', hash],
   ['lqm', hash],
   ['202402027', hash],
@@ -32,20 +33,26 @@ for (let i = 0; i < 60; i++) {
   const t = new Date(now - i * 37 * 60_000).toISOString();
   const user = ['admin', 'shlqm', '202402027', 'lqm'][i % 4];
   db.prepare(
-    'INSERT INTO activity_log (user_id, username, method, path, action, status, duration_ms, ip, country, ua, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
+    'INSERT INTO activity_log (user_id, username, method, path, action, status, duration_ms, ip, country, ua, created_at, city, region, lat, lng, acc, geo_src) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
   )
     .bind(
       user,
       user,
       i % 5 === 0 ? 'POST' : 'GET',
-      i % 5 === 0 ? '/api/questions-add' : '/api/questions',
-      actions[i % actions.length],
+      i % 6 === 0 ? '/api/auth' : i % 5 === 0 ? '/api/questions-add' : '/api/questions',
+      i % 6 === 0 ? '登录/注册' : actions[i % actions.length],
       i % 13 === 0 ? 500 : 200,
       Math.round(20 + Math.random() * 300),
       `203.0.113.${i % 250}`,
       'CN',
       'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15',
       t,
+      i % 3 === 0 ? '绵阳' : '成都',
+      '四川省',
+      31.46 + (i % 9) * 0.01,
+      104.68 + (i % 7) * 0.01,
+      18,
+      'gps',
     )
     .run();
 }

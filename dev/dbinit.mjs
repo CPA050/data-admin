@@ -33,6 +33,9 @@ export function initSchema(db) {
     method TEXT NOT NULL, path TEXT NOT NULL, action TEXT NOT NULL DEFAULT '',
     status INTEGER NOT NULL DEFAULT 0, duration_ms INTEGER NOT NULL DEFAULT 0,
     ip TEXT NOT NULL DEFAULT '', country TEXT NOT NULL DEFAULT '',
-    ua TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL
+    ua TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL,
+    city TEXT, region TEXT, tz TEXT, lat REAL, lng REAL, acc REAL, geo_src TEXT
   )`);
+  db.exec("CREATE TABLE IF NOT EXISTS geo_cache (key TEXT PRIMARY KEY, label TEXT NOT NULL, raw TEXT, created_at TEXT NOT NULL)");
+  db.exec("CREATE TABLE IF NOT EXISTS admin_login_fail (ip TEXT PRIMARY KEY, fails INTEGER NOT NULL DEFAULT 0, last_at TEXT NOT NULL)");
 }

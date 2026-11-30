@@ -110,6 +110,81 @@ function confirmDialog(title: string, body: string, danger = false): Promise<boo
   });
 }
 
+async function openDetail(name: string): Promise<void> {
+  const mask = document.createElement('div');
+  mask.className = 'mask';
+  mask.innerHTML = `<div class="dlg dlg-wide">
+    <h3>${esc(name)} · 账号档案</h3>
+    <div class="dlg-body" data-role="body"><div class="empty">加载中…</div></div>
+    <div class="row"><button class="btn" data-r="0">关闭</button></div></div>`;
+  const close = () => mask.remove();
+  mask.addEventListener('click', (e) => {
+    const t = e.target as HTMLElement;
+    if (t === mask) return close();
+    if (t.closest('[data-r]')) close();
+  });
+  document.body.appendChild(mask);
+  const body = mask.querySelector('[data-role="body"]') as HTMLElement;
+
+  try {
+    const res = await api.userDetail(name);
+    const p = res.profile;
+    const device = (ua: string) => {
+      if (!ua) return '—';
+      const m = /\(([^)]+)\)/.exec(ua);
+      const raw = m ? m[1] : ua;
+      return raw.split(';').slice(0, 3).join(' · ').slice(0, 46);
+    };
+    const loginRows = res.logins.length
+      ? res.logins
+          .map(
+            (l) => `<tr>
+          <td class="num">${fmt(l.at)}</td>
+          <td class="num mono">${esc(l.ip || '—')}</td>
+          <td class="loc">${l.place ? esc(l.place) : '<span class="dim">未定位</span>'}${
+              l.lat != null ? `<span class="dim mono">${Number(l.lat).toFixed(4)}, ${Number(l.lng).toFixed(4)}</span>` : ''
+            }</td>
+          <td class="dim">${esc(device(l.ua))}</td>
+        </tr>`,
+          )
+          .join('')
+      : '<tr><td colspan="4"><div class="empty">还没有登录记录</div></td></tr>';
+
+    const actRows = res.recent.length
+      ? res.recent
+          .map(
+            (l) => `<tr>
+          <td class="num">${fmt(l.at)}</td>
+          <td><span class="pill">${esc(l.action.split('：')[0])}</span></td>
+          <td class="wrap"><span class="mono dim">${esc(l.method)}</span> ${esc(l.path)}</td>
+          <td>${statusPill(l.status)}</td>
+          <td class="num">${l.ms} ms</td>
+          <td class="num mono dim">${esc(l.ip || '—')}</td>
+          <td class="loc">${l.place ? esc(l.place) : '<span class="dim">—</span>'}</td>
+        </tr>`,
+          )
+          .join('')
+      : '<tr><td colspan="7"><div class="empty">还没有操作记录</div></td></tr>';
+
+    body.innerHTML = `
+      <div class="facts">
+        <div><span>题目</span><b>${p.questions}</b></div>
+        <div><span>错题</span><b>${p.wrongs}</b></div>
+        <div><span>收藏</span><b>${p.favs}</b></div>
+        <div><span>操作数</span><b>${p.acts}</b></div>
+        <div><span>注册时间</span><b class="sm">${p.createdAt ? fmt(p.createdAt) : '—'}</b></div>
+        <div><span>最近活跃</span><b class="sm">${p.lastAt ? fmt(p.lastAt) : '—'}</b></div>
+      </div>
+      ${p.lastPlace ? `<div class="lastplace">最近位置：<b>${esc(p.lastPlace)}</b></div>` : ''}
+      <h4>最近登录（${res.logins.length}）</h4>
+      <table class="t-mini"><thead><tr><th>时间</th><th>IP</th><th>位置</th><th>设备</th></tr></thead><tbody>${loginRows}</tbody></table>
+      <h4>最近操作（最多 40 条）</h4>
+      <table class="t-mini"><thead><tr><th>时间</th><th>动作</th><th>请求</th><th>状态</th><th>耗时</th><th>IP</th><th>位置</th></tr></thead><tbody>${actRows}</tbody></table>`;
+  } catch (err) {
+    body.innerHTML = `<div class="empty">${esc(err instanceof ApiError ? err.message : '读取失败')}</div>`;
+  }
+}
+
 function inputDialog(title: string, placeholder: string): Promise<string | null> {
   return new Promise((resolve) => {
     const mask = document.createElement('div');
@@ -245,7 +320,7 @@ function usersBody(): string {
         .map(
           (u) => `<tr>
         <td><input type="checkbox" data-pick="${esc(u.username)}" ${state.selected.has(u.username) ? 'checked' : ''} /></td>
-        <td><b>${esc(u.username)}</b> ${u.isAdmin ? '<span class="pill admin">管理员</span>' : ''}${
+        <td><button class="link" data-act="user-detail" data-user="${esc(u.username)}">${esc(u.username)}</button> ${u.isAdmin ? '<span class="pill admin">管理员</span>' : ''}${
           u.hasPassword ? '' : ' <span class="pill warn">无密码</span>'
         }</td>
         <td class="num">${fmt(u.createdAt)}</td>
@@ -301,10 +376,11 @@ function logsBody(): string {
         <td>${statusPill(l.status)}</td>
         <td class="num">${l.duration} ms</td>
         <td class="num dim">${esc(l.ip || '—')}</td>
+        <td class="loc">${l.place ? esc(l.place) : '<span class="dim">—</span>'}${l.lat != null ? `<span class="dim mono">${Number(l.lat).toFixed(4)}, ${Number(l.lng).toFixed(4)}</span>` : ''}</td>
       </tr>`,
         )
         .join('')
-    : `<tr><td colspan="7"><div class="empty">没有日志（先跑一下主站，日志是访问时自动记的）</div></td></tr>`;
+    : `<tr><td colspan="8"><div class="empty">没有日志（先跑一下主站，日志是访问时自动记的）</div></td></tr>`;
 
   return `<div class="toolbar">
       <input class="input" data-role="log-user" placeholder="按账号筛选" value="${esc(state.logUser)}" />
@@ -318,7 +394,7 @@ function logsBody(): string {
       <span class="count">共 ${state.logTotal} 条 · 第 ${state.logPage}/${state.logPages} 页</span>
     </div>
     <div class="panel"><table class="t-logs">
-      <thead><tr><th>时间（北京时间）</th><th>账号</th><th>动作</th><th>请求</th><th>状态</th><th>耗时</th><th>IP</th></tr></thead>
+      <thead><tr><th>时间（北京时间）</th><th>账号</th><th>动作</th><th>请求</th><th>状态</th><th>耗时</th><th>IP</th><th>位置</th></tr></thead>
       <tbody>${list}</tbody>
     </table></div>
     <div class="pager">
@@ -478,6 +554,10 @@ app.addEventListener('click', async (e) => {
       toast(err instanceof ApiError ? err.message : '设置失败', true);
     }
     render();
+    return;
+  }
+  if (act === 'user-detail') {
+    void openDetail(btn.dataset.user || '');
     return;
   }
   if (act === 'reload-users') {

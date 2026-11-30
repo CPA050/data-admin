@@ -1,6 +1,7 @@
 // functions/api/admin/logs.js —— 访问日志：分页 + 按账号/动作/时间筛选，时间精确到秒
 import { route, json } from '../../_lib/http.js';
 import { currentAdmin } from '../../_lib/admin.js';
+import { zhPlaceName } from '../../_lib/geo.js';
 
 export const onRequestGet = route(async ({ request, env }) => {
   await currentAdmin(request, env);
@@ -40,9 +41,16 @@ export const onRequestGet = route(async ({ request, env }) => {
   try {
     const count = await env.exam_db.prepare(`SELECT COUNT(*) AS n FROM activity_log ${clause}`).bind(...args).first();
     total = Number(count && count.n ? count.n : 0);
+    let cols = 'id, username, method, path, action, status, duration_ms, ip, country, ua, created_at';
+    try {
+      const probe = await env.exam_db.prepare('PRAGMA table_info(activity_log)').all();
+      if ((probe.results || []).some((c) => c.name === 'lat')) {
+        cols += ', city, region, lat, lng, acc, geo_src';
+      }
+    } catch { /* 忽略 */ }
     const res = await env.exam_db
       .prepare(
-        `SELECT id, username, method, path, action, status, duration_ms, ip, country, ua, created_at
+        `SELECT ${cols}
            FROM activity_log ${clause}
           ORDER BY id DESC
           LIMIT ? OFFSET ?`,
@@ -74,6 +82,11 @@ export const onRequestGet = route(async ({ request, env }) => {
       duration: Number(r.duration_ms || 0),
       ip: r.ip || '',
       country: r.country || '',
+      place: zhPlaceName(r.region, r.city) || '',
+      lat: r.lat ?? null,
+      lng: r.lng ?? null,
+      acc: r.acc ?? null,
+      geo: r.geo_src || '',
       ua: r.ua || '',
       at: r.created_at,
     })),

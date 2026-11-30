@@ -31,8 +31,36 @@ export interface LogRow {
   duration: number;
   ip: string;
   country: string;
+  place?: string;
+  lat?: number | null;
+  lng?: number | null;
+  acc?: number | null;
+  geo?: string;
   ua: string;
   at: string;
+}
+
+export interface DetailLog {
+  id: number;
+  at: string;
+  action: string;
+  path: string;
+  method: string;
+  status: number;
+  ms: number;
+  ip: string;
+  ua: string;
+  place: string;
+  placeSrc: string;
+  precise: boolean;
+  acc: number | null;
+}
+
+export interface UserDetailResp {
+  ok: boolean;
+  profile: { username: string; createdAt: string; questions: number; wrongs: number; favs: number; acts: number; lastAt: string; lastPlace: string };
+  logins: DetailLog[];
+  recent: DetailLog[];
 }
 
 export interface LogsResp {
@@ -107,6 +135,8 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ username, password }),
     }),
+  userDetail: (username: string, limit = 60) =>
+    req<UserDetailResp>(`/api/admin/user-detail?username=${encodeURIComponent(username)}&limit=${limit}`),
   settings: () => req<{ ok: boolean; allowRegister: boolean; needMigrate?: boolean }>('/api/admin/settings'),
   setRegistration: (allowRegister: boolean) =>
     req<{ ok: boolean; allowRegister: boolean }>('/api/admin/settings', {

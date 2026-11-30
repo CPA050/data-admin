@@ -1,6 +1,6 @@
 // functions/api/admin/users-delete.js —— 删除账号（连题库、错题、收藏、日志一并清掉）
 import { route, json, readJson, HttpError } from '../../_lib/http.js';
-import { currentAdmin, isAdminName } from '../../_lib/admin.js';
+import { currentAdmin } from '../../_lib/admin.js';
 
 export const onRequestPost = route(async ({ request, env }) => {
   const me = await currentAdmin(request, env);
@@ -12,7 +12,6 @@ export const onRequestPost = route(async ({ request, env }) => {
 
   for (const name of names) {
     if (name === me) throw new HttpError(400, '不能删掉自己正在用的管理员账号');
-    if (isAdminName(env, name)) throw new HttpError(400, `「${name}」是管理员，先把它从管理员名单里去掉再删`);
   }
 
   const report = [];

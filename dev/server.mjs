@@ -17,7 +17,7 @@ initSchema(db);
 const env = {
   exam_db: db,
   ADMIN_SECRET: process.env.ADMIN_SECRET || 'dev-admin-secret',
-  ADMIN_USERNAMES: process.env.ADMIN_USERNAMES || 'admin',
+  ADMIN_USERNAMES: process.env.ADMIN_USERNAMES || 'lqmsh',
 };
 
 const MIME = {
