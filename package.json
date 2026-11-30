@@ -1,0 +1,16 @@
+{
+  "name": "data-admin",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "基准 · DATUM 管理台（账号管理 / 操作日志 / 注册开关）",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "deploy": "vite build && wrangler pages deploy dist --project-name data-admin"
+  },
+  "devDependencies": {
+    "vite": "^6.0.3"
+  }
+}
